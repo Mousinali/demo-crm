@@ -1,0 +1,333 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter);
+
+  /* Sidebar: the secondary brand navy as a solid surface, with a lighter
+     navy "elevated" tone for hover rows and a slightly-lighter-still
+     border for dividers, so these three never drift out of sync across
+     Sidebar/NavLinks/MobileNav/Brand. Active-row color comes from the
+     brand scale below, not from this group. Text/icon color on this dark
+     surface uses the sidebar-foreground/sidebar-muted pair below instead
+     of the zinc scale, which was tuned for a white surface. */
+  --color-sidebar: #10163a;
+  --color-sidebar-elevated: #1b2250;
+  --color-sidebar-border: #262f63;
+  --color-sidebar-foreground: #ffffff;
+  --color-sidebar-muted: #ffffff;
+
+  /* App background behind the white content cards — a soft blue-grey,
+     distinct from pure white so cards read as elevated. */
+  --color-page: #f4f5f9;
+
+  /* Brand accent: primary (pink/magenta) used for primary actions, active
+     nav/tab state, and anything that should read as "the one color" in
+     the UI. Kept as its own scale (not Tailwind's rose) so it can carry
+     its own tint/shade steps independent of any built-in palette. #e91e67
+     sits at the 500 step, matching how every bg-brand-500 button/control
+     already expects to find its base color there. */
+  --color-brand-50: #fef1f6;
+  --color-brand-100: #fcdfe9;
+  --color-brand-200: #f9bed4;
+  --color-brand-300: #f48bb1;
+  --color-brand-400: #f06b9c;
+  --color-brand-500: #e91e67;
+  --color-brand-600: #d1155a;
+  --color-brand-700: #ac114a;
+  --color-brand-800: #8b0e3c;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), sans-serif;
+}
+
+/* Buttons set their focus ring with Tailwind's `focus:ring-*` utilities
+   (a box-shadow), so a keyboard tab-through user can see which one is
+   focused — but `:focus` also fires on a plain mouse click, which leaves
+   that ring sitting on the button like an unwanted border after every
+   click. Suppressing it only when focus-visible wouldn't have shown a ring
+   anyway (i.e. a mouse click, not keyboard navigation) keeps the
+   accessibility case intact everywhere without touching every button's
+   className individually. */
+button:focus:not(:focus-visible) {
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+/* Every content card across the dashboard shares this exact Tailwind
+   class combo (rounded-lg + border-zinc-200 + bg-white) rather than a
+   shared component, so a flat `border` with no shadow reads the same way
+   everywhere — one rule here gives all of them real elevation at once
+   instead of editing every call site. The 3-class selector only matches
+   that combo, so it skips unrelated same-rounding elements like the
+   metric/period toggle pills (rounded-md) and round avatars/chips
+   (rounded-full). */
+.rounded-lg.border-zinc-200.bg-white {
+  box-shadow:
+    0 1px 2px rgba(16, 22, 58, 0.06),
+    0 8px 24px -8px rgba(16, 22, 58, 0.14);
+}
+
+/* Solid, white-text CTA buttons (bg-brand-500/600, bg-emerald-600,
+   bg-indigo-600, bg-red-600, bg-rose-600 — every "primary action" button
+   in the app, whichever color family it's in) pick up the same hover
+   concept as smscannon.com's own sign-in button: the fill color stays
+   exactly where it is, and a soft shadow tinted to that same color lifts
+   the button off the page, rather than relying on the bg-darkening alone.
+   The same glow on :focus-visible gives every one of these buttons a
+   real keyboard-focus indicator too — several call sites only ever added
+   `hover:bg-*-700` and no `focus:ring-*` utility, so without this they had
+   no visible focus state at all. One rule per color here covers every
+   button using that class today and any new one that reuses it, instead
+   of adding `hover:shadow-*`/`focus:ring-*` to each call site. Scoped to
+   <button>/<a> so it never reaches a plain bg-brand-500 status dot or
+   notification-count badge. */
+:is(button, a).bg-brand-500:hover:not(:disabled),
+:is(button, a).bg-brand-600:hover:not(:disabled),
+:is(button, a).bg-brand-500:focus-visible,
+:is(button, a).bg-brand-600:focus-visible {
+  box-shadow: 0 8px 20px -6px var(--color-brand-500);
+}
+:is(button, a).bg-emerald-600:hover:not(:disabled),
+:is(button, a).bg-emerald-600:focus-visible {
+  box-shadow: 0 8px 20px -6px rgb(5 150 105 / 55%);
+}
+:is(button, a).bg-indigo-600:hover:not(:disabled),
+:is(button, a).bg-indigo-600:focus-visible {
+  box-shadow: 0 8px 20px -6px rgb(79 70 229 / 55%);
+}
+:is(button, a).bg-red-600:hover:not(:disabled),
+:is(button, a).bg-red-600:focus-visible {
+  box-shadow: 0 8px 20px -6px rgb(220 38 38 / 55%);
+}
+:is(button, a).bg-rose-600:hover:not(:disabled),
+:is(button, a).bg-rose-600:focus-visible {
+  box-shadow: 0 8px 20px -6px rgb(225 29 72 / 55%);
+}
+
+/* Re-themes react-day-picker (used by DateRangeFilter) to the brand scale
+   above instead of its library-default blue. `!important` rather than a
+   higher-specificity selector: the library's own `.rdp-root` rule setting
+   these same variables ships in its own CSS chunk (a separate `<link>`
+   from this file's compiled output), and the two chunks' relative load
+   order isn't guaranteed — `!important` wins regardless of that order. */
+.brand-daypicker {
+  --rdp-accent-color: var(--color-brand-600) !important;
+  --rdp-accent-background-color: var(--color-brand-50) !important;
+  --rdp-today-color: var(--color-brand-600) !important;
+  --rdp-day-height: 38px;
+  --rdp-day-width: 38px;
+  --rdp-day_button-height: 36px;
+  --rdp-day_button-width: 36px;
+  --rdp-day_button-border-radius: 9999px;
+  font-family: inherit;
+}
+.brand-daypicker .rdp-caption_label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-zinc-900);
+}
+.brand-daypicker .rdp-weekday {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-zinc-400);
+}
+.brand-daypicker .rdp-day_button:hover {
+  background: var(--color-brand-50);
+}
+.brand-daypicker .rdp-today:not(.rdp-selected) .rdp-day_button {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--color-brand-300);
+}
+
+/* The mobile filter sheet's calendar (DateRangeFilter's `inline` mode) gets
+   the full width of its container instead of the library's default
+   content-sized table — react-day-picker fixes every day cell to
+   `--rdp-day-width` (44px) and caps `.rdp-month`/`.rdp-months` at
+   `max-width: fit-content`, which is exactly what leaves a gap on a wider
+   phone screen. `.brand-daypicker--full-width` opts into stretching. */
+.brand-daypicker--full-width,
+.brand-daypicker--full-width .rdp-months,
+.brand-daypicker--full-width .rdp-month {
+  width: 100%;
+  max-width: none;
+}
+.brand-daypicker--full-width .rdp-month_grid {
+  width: 100%;
+  table-layout: fixed;
+}
+.brand-daypicker--full-width .rdp-day_button {
+  width: 100%;
+}
+
+/* A plain opacity/slide-in for content that mounts on demand (the filter
+   sheet's calendar, revealed by tapping "Date range") — CSS keyframes play
+   automatically once the element enters the DOM, no JS orchestration
+   needed for a toggle this simple. */
+@keyframes fade-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-slide-in {
+  animation: fade-slide-in 180ms ease-out;
+}
+
+/* Every <select> in the app shares the "rounded-md" utility class, so it
+   doubles as a hook here: a custom chevron replaces the browser default
+   (which renders inconsistently across platforms) and gets real breathing
+   room on its left, instead of crowding the selected text against it.
+   `select.rounded-md` (element + class) outranks a plain utility class
+   like `px-3`, so this wins without needing `!important`. */
+select.rounded-md {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2371717a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 1rem;
+  padding-right: 2.25rem;
+}
+
+/* Budget fields (sale amount, lead's estimated budget) are plain
+   numbers, not something a user spins up/down one unit at a time, so the
+   native step arrows just add visual noise. */
+#budgetAmount::-webkit-inner-spin-button,
+#budgetAmount::-webkit-outer-spin-button,
+#estimatedBudget::-webkit-inner-spin-button,
+#estimatedBudget::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+#budgetAmount,
+#estimatedBudget {
+  appearance: textfield;
+}
+
+/* Hides the scrollbar on a horizontally swipeable row (e.g. the Super
+   Admin dashboard's stat tiles on mobile) or a vertically scrollable panel
+   (the sidebar/mobile-drawer nav list) without disabling scrolling — the
+   swipe/scroll still works, there's just no track/thumb drawn. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* StatTile's spec (from Figma) uses a 1px *gradient* stroke — a light
+   tint fading to a muted, gray-tinted version of the same hue — plus a
+   near-white gradient fill, not flat colors. An element can only have one
+   real border, so this is the standard two-background trick instead: the
+   fill gradient paints the padding-box, the stroke gradient paints the
+   border-box, and a transparent 1px border is what leaves a gap for that
+   second layer to show through as a ring. StatTile sets the four
+   --tile-* stops per tone via inline style. */
+.stat-tile {
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background-image:
+    linear-gradient(to bottom, var(--tile-fill-from), var(--tile-fill-to)),
+    linear-gradient(to bottom, var(--tile-border-from), var(--tile-border-to));
+  background-origin: padding-box, border-box;
+  background-clip: padding-box, border-box;
+  box-shadow: 0 1px 2px rgba(16, 22, 58, 0.05);
+}
+
+/* Tables collapse from a grid into a stack of labelled rows below the sm
+   breakpoint, instead of forcing horizontal scrolling on a phone. Each
+   <td> needs a `data-label` (its column's header text) to show; a cell
+   with no meaningful label (a checkbox, the "…" actions button) gets
+   `data-label=""`, which the final rule here hides. */
+@media (max-width: 639px) {
+  .table-responsive {
+    display: block;
+  }
+  .table-responsive thead {
+    display: none;
+  }
+  .table-responsive tbody,
+  .table-responsive tr {
+    display: block;
+    width: 100%;
+  }
+  .table-responsive tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid #e4e4e7;
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+  .table-responsive tr:last-child {
+    margin-bottom: 0;
+  }
+  .table-responsive td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+  }
+  .table-responsive td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #71717a;
+  }
+  .table-responsive td[data-label=""] {
+    justify-content: flex-end;
+  }
+  .table-responsive td[data-label=""]::before {
+    content: none;
+  }
+  /* A cell whose content is too wide to sit beside its label (a row of
+     several buttons) stacks the label above it instead of squeezing both
+     onto one line. */
+  .table-responsive td[data-stack="true"] {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+  }
+}
+
+/* A slim, rounded scrollbar for lists scrolling inside a card — hidden until
+   the pointer is over the list, and the gutter is reserved so content never
+   sits under it or shifts when it appears. */
+.slim-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+.slim-scrollbar:hover {
+  scrollbar-color: #d4d4d8 transparent;
+}
+.slim-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.slim-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.slim-scrollbar::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+.slim-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+}
+.slim-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
