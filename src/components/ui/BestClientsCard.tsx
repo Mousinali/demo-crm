@@ -13,8 +13,8 @@ type Client = { company: string; sales: number; payments: number; due: number; e
 
 const PERIOD_OPTIONS = [
   { value: "TODAY", label: "Today" },
-  { value: "WEEK", label: "This week" },
-  { value: "MONTH", label: "This month" },
+  { value: "WEEK", label: "Last 7 days" },
+  { value: "MONTH", label: "Last 30 days" },
   { value: "ALL_TIME", label: "All time" },
 ];
 

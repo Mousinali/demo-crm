@@ -6,7 +6,7 @@ import { seedSuperAdmin } from "@/lib/auth/seed";
 import { createUser } from "@/lib/users/create";
 import { createSale } from "@/lib/sales/create";
 import { recordSalePayment } from "@/lib/sales/payments";
-import { getGroupDetail, getPerformance } from "@/lib/analysis/performance";
+import { getGroupDetail, getGroupPayments, getPerformance } from "@/lib/analysis/performance";
 import { getBestClients, getEmployeeRanking } from "./topClients";
 
 const ALL = { page: 1, pageSize: 500 };
@@ -65,6 +65,13 @@ describe("best clients and employee ranking", () => {
     expect(detail.events.some((e) => e.kind === "SALE")).toBe(true);
     const emp = await getGroupDetail(pool, "employee", String(spId), "ALL_TIME", { page: 1, pageSize: 10 });
     expect(emp.totals.sales).toBe(9000);
+    const today = new Date().toISOString().slice(0, 10);
+    const inRange = await getGroupDetail(pool, "client", row.key, "CUSTOM", { page: 1, pageSize: 10 }, { from: "2000-01-01", to: null });
+    expect(inRange.totals.count).toBe(1);
+    const beforeSale = await getGroupDetail(pool, "client", row.key, "CUSTOM", { page: 1, pageSize: 10 }, { from: null, to: "2000-01-01" });
+    expect(beforeSale.totals.count).toBe(0);
+    expect((await getGroupDetail(pool, "client", row.key, "LAST_7", { page: 1, pageSize: 10 })).totals.count).toBe(1);
+    expect((await getGroupPayments(pool, "client", row.key, "CUSTOM", { page: 1, pageSize: 10 }, { from: today, to: today })).total).toBe(0);
   });
 
   it("reports money paid beyond the sale amount as excess, not negative due", async () => {
@@ -75,5 +82,8 @@ describe("best clients and employee ranking", () => {
     expect(row).toMatchObject({ sales: 1000, paid: 1500, due: 0, excess: 500 });
     const detail = await getGroupDetail(pool, "client", `over ${stamp}`, "ALL_TIME", { page: 1, pageSize: 10 });
     expect(detail.totals).toMatchObject({ due: 0, excess: 500 });
+    const payments = await getGroupPayments(pool, "client", `over ${stamp}`, "ALL_TIME", { page: 1, pageSize: 10 });
+    expect(payments.total).toBe(1);
+    expect(payments.items[0]).toMatchObject({ amount: 1500, method: "CASH", saleId: sale.id });
   });
 });

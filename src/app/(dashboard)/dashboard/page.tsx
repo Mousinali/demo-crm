@@ -22,6 +22,8 @@ import MarketingHeadSummaryTiles from "@/components/ui/MarketingHeadSummaryTiles
 import PreSalesSummaryTiles from "@/components/ui/PreSalesSummaryTiles";
 import SalespersonSummaryTiles from "@/components/ui/SalespersonSummaryTiles";
 import SuperAdminPeriodDropdown from "@/components/ui/SuperAdminPeriodDropdown";
+import EmployeeAnalysisPicker from "@/components/ui/EmployeeAnalysisPicker";
+import { listUsers } from "@/lib/users/list";
 import { SuperAdminPeriodProvider } from "@/components/ui/SuperAdminPeriodContext";
 import { leadStatusBarData, leadPriorityBarData, roleBarData } from "@/app/(dashboard)/dashboardChartColors";
 import { LEAD_STATUS_LABELS, LEAD_ACTIVITY_DISPLAY } from "@/app/(dashboard)/leadDisplay";
@@ -127,7 +129,7 @@ export default async function DashboardPage() {
   }
 
   if (user.role === "SUPER_ADMIN") {
-    const d = await getSuperAdminDashboard(pool);
+    const [d, employees] = await Promise.all([getSuperAdminDashboard(pool), listUsers(pool, user.role, {})]);
     return (
       <SuperAdminPeriodProvider>
         <div className="flex flex-col gap-6">
@@ -136,7 +138,14 @@ export default async function DashboardPage() {
             role={user.role}
             designation={user.designation}
             avatarUrl={user.avatarUrl}
-            extra={<SuperAdminPeriodDropdown />}
+            extra={
+              <>
+                <EmployeeAnalysisPicker employees={employees
+                    .filter((e) => ["MARKETING_HEAD", "PRE_SALES", "SALESPERSON"].includes(e.role))
+                    .map((e) => ({ id: Number(e.id), name: e.name }))} />
+                <SuperAdminPeriodDropdown />
+              </>
+            }
           />
           <SuperAdminSummaryTiles />
           <EntriesChartCard />

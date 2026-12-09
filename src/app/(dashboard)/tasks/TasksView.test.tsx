@@ -85,7 +85,9 @@ describe("TasksView", () => {
     fireEvent.change(screen.getByLabelText(/title/i), { target: { value: "New one" } });
     fireEvent.click(screen.getByLabelText(/due/i, { selector: "#taskDueAt" }));
     fireEvent.click(screen.getByRole("button", { name: /next month/i }));
-    fireEvent.click(screen.getByRole("button", { name: /December 1st, 2026/i }));
+    // The 1st of next month, so the pick is never in the past whatever today is.
+    const firstOfNext = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`${firstOfNext.toLocaleString("en-US", { month: "long" })} 1st, ${firstOfNext.getFullYear()}`, "i") }));
     fireEvent.click(screen.getByRole("button", { name: /^create$/i }));
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith("/api/tasks", expect.objectContaining({ method: "POST" })));
     expect(await screen.findByText("New one")).toBeInTheDocument();

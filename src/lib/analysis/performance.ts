@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { toPagedResult, type PageParams } from "@/lib/pagination";
 import { CREDITED_ID, RANGE_SINCE_SQL, type RankingRange } from "@/lib/dashboard/topClients";
+import { PERIOD_SINCE_SQL } from "@/lib/dashboard/superAdminSummary";
 
 export const METRICS = ["sales", "payments"] as const;
 export type Metric = (typeof METRICS)[number];
@@ -71,27 +72,47 @@ export async function getPerformance(pool: Pool, metric: Metric, dimension: Dime
 
 const EVENT_LIMIT = 30;
 
+// The drill-down's own period filter: the analysis table's calendar ranges
+// (so its links keep working) plus rolling 7/30 days and a custom from/to.
+export const GROUP_RANGES = ["LAST_7", "LAST_30", "CUSTOM", "MONTH", "QUARTER", "YEAR", "ALL_TIME"] as const;
+export type GroupRange = (typeof GROUP_RANGES)[number];
+const GROUP_SINCE_SQL: Record<GroupRange, string> = {
+  ...RANGE_SINCE_SQL,
+  LAST_7: PERIOD_SINCE_SQL.WEEK,
+  LAST_30: PERIOD_SINCE_SQL.MONTH,
+  CUSTOM: "'-infinity'::timestamptz",
+};
+export type CustomDates = { from: string | null; to: string | null };
+const NO_DATES: CustomDates = { from: null, to: null };
+
+// $2/$3 are the custom from/to (yyyy-mm-dd or null) — always bound, since
+// Postgres can't type a parameter the query never mentions.
+function groupWhere(d: { key: string }, range: GroupRange) {
+  return `WHERE s.sale_date >= COALESCE($2::date, ${GROUP_SINCE_SQL[range]}) AND s.sale_date <= COALESCE($3::date, 'infinity'::date) AND (${d.key})::text = $1`;
+}
+
 // Drill-down for one group (a client, employee, industry or category) from
 // the table above: its sales for the period, paged, and a merged activity
 // timeline (sales recorded, payments received, lead activity on those
 // sales' leads), newest first.
-export async function getGroupDetail(pool: Pool, dimension: Dimension, key: string, range: RankingRange, params: PageParams) {
+export async function getGroupDetail(pool: Pool, dimension: Dimension, key: string, range: GroupRange, params: PageParams, dates = NO_DATES) {
   const d = DIMENSION_SQL[dimension];
-  const scope = `FROM sales s ${d.join} WHERE s.sale_date >= ${RANGE_SINCE_SQL[range]} AND (${d.key})::text = $1`;
+  const scope = `FROM sales s ${d.join} ${groupWhere(d, range)}`;
+  const bound = [key, dates.from, dates.to];
 
   const [sales, totals, events] = await Promise.all([
     pool.query<{ id: string; sale_number: string | null; company_name: string; sale_date: Date; budget_amount: string; paid: string; owner: string | null }>(
       `SELECT s.id, s.sale_number, s.company_name, s.sale_date, s.budget_amount,
               COALESCE((SELECT SUM(sp.amount) FROM sale_payments sp WHERE sp.sale_id = s.id), 0) AS paid,
               (SELECT o.name FROM users o WHERE o.id = ${CREDITED_ID}) AS owner
-       ${scope} ORDER BY s.sale_date DESC, s.id DESC LIMIT $2 OFFSET $3`,
-      [key, params.pageSize, (params.page - 1) * params.pageSize],
+       ${scope} ORDER BY s.sale_date DESC, s.id DESC LIMIT $4 OFFSET $5`,
+      [...bound, params.pageSize, (params.page - 1) * params.pageSize],
     ),
     pool.query<{ sales: string; paid: string; due: string; excess: string; count: string }>(
       `SELECT COALESCE(SUM(t.budget_amount), 0) AS sales, count(*) AS count, COALESCE(SUM(t.paid), 0) AS paid,
               COALESCE(SUM(GREATEST(t.budget_amount - t.paid, 0)), 0) AS due, COALESCE(SUM(GREATEST(t.paid - t.budget_amount, 0)), 0) AS excess
        FROM (SELECT s.budget_amount, COALESCE((SELECT SUM(sp.amount) FROM sale_payments sp WHERE sp.sale_id = s.id), 0) AS paid ${scope}) t`,
-      [key],
+      bound,
     ),
     pool.query<{ id: string; kind: string; at: Date; title: string; description: string | null; actor: string | null }>(
       `WITH g AS (SELECT s.id, s.lead_id, s.sale_number, s.company_name, s.budget_amount, s.created_at, s.created_by ${scope})
@@ -109,7 +130,7 @@ export async function getGroupDetail(pool: Pool, dimension: Dimension, key: stri
                la.notes, (SELECT name FROM users WHERE id = la.actor_user_id)
         FROM lead_activities la JOIN g ON g.lead_id = la.lead_id ORDER BY la.created_at DESC LIMIT ${EVENT_LIMIT})
        ORDER BY at DESC LIMIT ${EVENT_LIMIT}`,
-      [key],
+      bound,
     ),
   ]);
 
@@ -127,4 +148,28 @@ export async function getGroupDetail(pool: Pool, dimension: Dimension, key: stri
     },
     events: events.rows.map((r) => ({ id: r.id, kind: r.kind, at: r.at, title: r.title, description: r.description, actor: r.actor })),
   };
+}
+
+// The payment-analysis tab of the same drill-down: every payment received
+// against the group's sales for the period (same sale scope as above), paged.
+export async function getGroupPayments(pool: Pool, dimension: Dimension, key: string, range: GroupRange, params: PageParams, dates = NO_DATES) {
+  const d = DIMENSION_SQL[dimension];
+  const { rows } = await pool.query<{
+    id: string; amount: string; payment_method: string; payment_date: Date; sale_id: string; sale_number: string | null;
+    company_name: string; recorded_by: string | null; total_count: number;
+  }>(
+    `SELECT sp.id, sp.amount, sp.payment_method, sp.payment_date, s.id AS sale_id, s.sale_number, s.company_name,
+            (SELECT name FROM users WHERE id = sp.recorded_by) AS recorded_by, count(*) OVER() AS total_count
+     FROM sale_payments sp JOIN sales s ON s.id = sp.sale_id ${d.join}
+     ${groupWhere(d, range)}
+     ORDER BY sp.payment_date DESC, sp.id DESC LIMIT $4 OFFSET $5`,
+    [key, dates.from, dates.to, params.pageSize, (params.page - 1) * params.pageSize],
+  );
+  return toPagedResult(
+    rows.map((r) => ({
+      id: Number(r.id), amount: Number(r.amount), method: r.payment_method, paymentDate: r.payment_date, saleId: Number(r.sale_id),
+      saleNumber: r.sale_number, company: r.company_name, recordedBy: r.recorded_by, total_count: Number(r.total_count),
+    })),
+    params,
+  );
 }

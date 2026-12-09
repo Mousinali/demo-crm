@@ -6,8 +6,8 @@ import type { SummaryPeriod } from "@/lib/dashboard/superAdminSummary";
 
 const PERIODS: { value: SummaryPeriod; label: string }[] = [
   { value: "TODAY", label: "Today" },
-  { value: "WEEK", label: "This week" },
-  { value: "MONTH", label: "This month" },
+  { value: "WEEK", label: "Last 7 days" },
+  { value: "MONTH", label: "Last 30 days" },
   { value: "ALL_TIME", label: "All time" },
 ];
 

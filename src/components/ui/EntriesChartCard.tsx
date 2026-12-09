@@ -23,8 +23,8 @@ export const ACCOUNTANT_METRICS: MetricOption[] = [
 
 const PERIODS: { value: EntriesPeriod; label: string }[] = [
   { value: "TODAY", label: "Today" },
-  { value: "WEEK", label: "Week" },
-  { value: "MONTH", label: "Month" },
+  { value: "WEEK", label: "7 days" },
+  { value: "MONTH", label: "30 days" },
 ];
 
 // The top source bar gets the full brand hue (emphasis), the rest a
